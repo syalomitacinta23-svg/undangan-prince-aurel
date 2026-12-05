@@ -67,6 +67,14 @@ input,textarea{width:100%;border:1px solid #D9BE86;border-radius:12px;background
 input{min-height:44px}
 textarea{padding:12px 14px;resize:none}
 .form{width:100%;display:flex;flex-direction:column;gap:10px}
+.btn:disabled{opacity:.6;cursor:default}
+.wlist{width:100%;max-height:280px;overflow-y:auto;display:flex;flex-direction:column;gap:10px;text-align:left;padding-right:4px;scrollbar-width:thin;scrollbar-color:#D9BE86 transparent;-webkit-overflow-scrolling:touch}
+.wi{background:rgba(20,28,48,.5);border:1px solid rgba(217,190,134,.4);border-radius:12px;padding:12px 14px;animation:fadeIn .6s ease both}
+.wi .wn{display:flex;justify-content:space-between;align-items:baseline;gap:10px}
+.wi .wn b{font-size:14px;font-weight:500;color:#D9BE86;overflow-wrap:anywhere}
+.wi .wn span{font-size:11px;color:#C9C1B0;white-space:nowrap}
+.wi p{margin:6px 0 0;font-size:14px;line-height:1.6;color:#F7F2EA;overflow-wrap:anywhere;white-space:pre-line}
+.wempty{font-size:14px;color:#E4DCCB;text-align:center;padding:10px 0}
 
 .scroll{display:flex;flex-direction:column;align-items:center;gap:2px;font-size:11px;letter-spacing:.2em;text-transform:uppercase;text-shadow:0 1px 8px rgba(0,0,0,.6);animation:bob 1.6s ease-in-out infinite}
 
@@ -234,10 +242,15 @@ textarea{padding:12px 14px;resize:none}
 <div class="pop serif" style="font-size:28px;font-weight:500;line-height:1.2">Kirim doa dan ucapan untuk kami</div>
 <div class="pop form">
 <label for="wName">Nama</label>
-<input id="wName" type="text" placeholder="Nama Anda" autocomplete="name">
+<input id="wName" type="text" placeholder="Nama Anda" autocomplete="name" maxlength="60">
 <label for="wMsg">Ucapan &amp; Doa</label>
-<textarea id="wMsg" rows="4" placeholder="Tulis ucapan Anda"></textarea>
-<a id="wSend" class="btn btn-fill btn-wide" href="#" target="_blank" rel="noopener" style="border-radius:24px">Kirim Ucapan</a>
+<textarea id="wMsg" rows="4" placeholder="Tulis ucapan Anda" maxlength="500"></textarea>
+<button id="wSend" type="button" class="btn btn-fill btn-wide" style="border:0">Kirim Ucapan</button>
+<div id="wStatus" role="status" aria-live="polite" style="min-height:18px;font-size:13px;color:#E4DCCB;text-align:center"></div>
+</div>
+<div id="wBox" class="pop" style="width:100%;display:flex;flex-direction:column;gap:10px">
+<div id="wCount" class="serif gold" style="font-size:18px;font-style:italic;min-height:22px"></div>
+<div id="wList" class="wlist" aria-live="polite"><div class="wempty">Memuat ucapan...</div></div>
 </div>
 </div>
 </section>
@@ -258,6 +271,7 @@ textarea{padding:12px 14px;resize:none}
 /* ===== PENGATURAN: ubah di sini ===== */
 var WA_NUMBER = "62XXXXXXXXXX";               // nomor WhatsApp, format 62..., tanpa + dan tanpa 0 di depan
 var EVENT_DATE = "2026-12-10T13:00:00+08:00"; // waktu countdown
+var WISH_URL = "https://script.google.com/macros/s/AKfycbyHyLujByV78dJ9fZqDaIhIWI5WdkHccbDje4VM4N6HuuCKyLNzNNI17qluJz_ml2bQiA/exec";                            // tempel URL Web app Google Apps Script di antara tanda kutip (lihat panduan)
 /* ==================================== */
 
 document.documentElement.classList.add('js');
@@ -314,11 +328,65 @@ tick(); setInterval(tick, 1000);
 function wa(text) { return 'https://wa.me/' + WA_NUMBER + '?text=' + encodeURIComponent(text); }
 document.getElementById('rsvpYes').href = wa('Saya akan hadir di pernikahan Prince & Aurel');
 document.getElementById('rsvpNo').href = wa('Mohon maaf, saya belum bisa hadir di pernikahan Prince & Aurel');
+// Wishes: kolom ucapan (Google Sheets). Jika WISH_URL kosong, ucapan dikirim lewat WhatsApp.
 var wName = document.getElementById('wName'), wMsg = document.getElementById('wMsg'), wSend = document.getElementById('wSend');
-function updWish() {
-  wSend.href = wa('Wishes untuk Prince & Aurel\nDari: ' + (wName.value || '-') + '\n' + wMsg.value);
+var wStatus = document.getElementById('wStatus'), wList = document.getElementById('wList'), wCount = document.getElementById('wCount');
+var useSheet = /^https:\/\/script\.google\.com\//.test(WISH_URL);
+var wishes = [];
+
+function fmtTime(iso) {
+  try {
+    var d = new Date(iso);
+    if (isNaN(d.getTime())) return '';
+    return d.toLocaleString('id-ID', { day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit', timeZone: 'Asia/Makassar' });
+  } catch (e) { return ''; }
 }
-wName.addEventListener('input', updWish); wMsg.addEventListener('input', updWish); updWish();
+function note(text) {
+  wList.textContent = '';
+  var e = document.createElement('div'); e.className = 'wempty'; e.textContent = text;
+  wList.appendChild(e);
+}
+function renderWishes() {
+  if (!wishes.length) { note('Belum ada ucapan. Jadilah yang pertama.'); wCount.textContent = ''; return; }
+  wList.textContent = '';
+  wishes.forEach(function (it) {
+    var box = document.createElement('div'); box.className = 'wi';
+    var head = document.createElement('div'); head.className = 'wn';
+    var n = document.createElement('b'); n.textContent = it.nama;
+    var t = document.createElement('span'); t.textContent = fmtTime(it.waktu);
+    head.appendChild(n); head.appendChild(t);
+    var m = document.createElement('p'); m.textContent = it.ucapan;
+    box.appendChild(head); box.appendChild(m);
+    wList.appendChild(box);
+  });
+  wCount.textContent = wishes.length + ' ucapan';
+}
+function loadWishes() {
+  fetch(WISH_URL, { cache: 'no-store' })
+    .then(function (r) { return r.json(); })
+    .then(function (d) { if (Array.isArray(d)) { wishes = d; renderWishes(); } })
+    .catch(function () { if (!wishes.length) note('Ucapan belum dapat dimuat.'); });
+}
+wSend.addEventListener('click', function () {
+  var nama = wName.value.trim(), ucapan = wMsg.value.trim();
+  if (!nama || !ucapan) { wStatus.textContent = 'Mohon isi nama dan ucapan terlebih dahulu.'; return; }
+  if (!useSheet) {
+    window.open(wa('Wishes untuk Prince & Aurel\nDari: ' + nama + '\n' + ucapan), '_blank');
+    return;
+  }
+  wSend.disabled = true; wStatus.textContent = 'Mengirim...';
+  fetch(WISH_URL, { method: 'POST', mode: 'no-cors', headers: { 'Content-Type': 'text/plain;charset=utf-8' }, body: JSON.stringify({ nama: nama, ucapan: ucapan }) })
+    .then(function () {
+      wishes.unshift({ waktu: new Date().toISOString(), nama: nama, ucapan: ucapan });
+      renderWishes();
+      wMsg.value = '';
+      wStatus.textContent = 'Terima kasih, ucapan Anda sudah terkirim.';
+      wSend.disabled = false;
+      setTimeout(loadWishes, 3500);
+    })
+    .catch(function () { wStatus.textContent = 'Gagal mengirim. Mohon coba lagi.'; wSend.disabled = false; });
+});
+if (useSheet) { loadWishes(); } else { document.getElementById('wBox').style.display = 'none'; }
 
 // animasi muncul saat di-scroll
 function setupReveal() {
