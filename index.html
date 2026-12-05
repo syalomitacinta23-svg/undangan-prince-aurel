@@ -328,7 +328,7 @@ tick(); setInterval(tick, 1000);
 function wa(text) { return 'https://wa.me/' + WA_NUMBER + '?text=' + encodeURIComponent(text); }
 document.getElementById('rsvpYes').href = wa('Saya akan hadir di pernikahan Prince & Aurel');
 document.getElementById('rsvpNo').href = wa('Mohon maaf, saya belum bisa hadir di pernikahan Prince & Aurel');
-// Wishes: kolom ucapan (Google Sheets). Jika WISH_URL kosong, ucapan dikirim lewat WhatsApp.
+// Wishes: kolom ucapan yang tampil di halaman, disimpan di Google Sheets (butuh WISH_URL).
 var wName = document.getElementById('wName'), wMsg = document.getElementById('wMsg'), wSend = document.getElementById('wSend');
 var wStatus = document.getElementById('wStatus'), wList = document.getElementById('wList'), wCount = document.getElementById('wCount');
 var useSheet = /^https:\/\/script\.google\.com\//.test(WISH_URL);
@@ -371,7 +371,7 @@ wSend.addEventListener('click', function () {
   var nama = wName.value.trim(), ucapan = wMsg.value.trim();
   if (!nama || !ucapan) { wStatus.textContent = 'Mohon isi nama dan ucapan terlebih dahulu.'; return; }
   if (!useSheet) {
-    window.open(wa('Wishes untuk Prince & Aurel\nDari: ' + nama + '\n' + ucapan), '_blank');
+    wStatus.textContent = 'Kolom ucapan belum terhubung. Isi WISH_URL di index.html (lihat panduan).';
     return;
   }
   wSend.disabled = true; wStatus.textContent = 'Mengirim...';
@@ -386,7 +386,7 @@ wSend.addEventListener('click', function () {
     })
     .catch(function () { wStatus.textContent = 'Gagal mengirim. Mohon coba lagi.'; wSend.disabled = false; });
 });
-if (useSheet) { loadWishes(); } else { document.getElementById('wBox').style.display = 'none'; }
+if (useSheet) { loadWishes(); } else { note('Kolom ucapan belum terhubung ke Google Sheets.'); }
 
 // animasi muncul saat di-scroll
 function setupReveal() {
