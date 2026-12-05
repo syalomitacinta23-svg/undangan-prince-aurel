@@ -75,6 +75,9 @@ textarea{padding:12px 14px;resize:none}
 .wi .wn span{font-size:11px;color:#C9C1B0;white-space:nowrap}
 .wi p{margin:6px 0 0;font-size:14px;line-height:1.6;color:#F7F2EA;overflow-wrap:anywhere;white-space:pre-line}
 .wempty{font-size:14px;color:#E4DCCB;text-align:center;padding:10px 0}
+select{width:100%;min-height:44px;border:1px solid #D9BE86;border-radius:12px;background:#F7F2EA;color:#2F2A26;font-family:'Jost',sans-serif;font-size:16px;padding:0 12px}
+select:focus{outline:2px solid #D9BE86;outline-offset:2px}
+.wi .bd{display:inline-block;margin-top:6px;font-size:11px;letter-spacing:.08em;text-transform:uppercase;padding:2px 10px;border:1px solid #D9BE86;border-radius:12px;color:#D9BE86}
 
 .scroll{display:flex;flex-direction:column;align-items:center;gap:2px;font-size:11px;letter-spacing:.2em;text-transform:uppercase;text-shadow:0 1px 8px rgba(0,0,0,.6);animation:bob 1.6s ease-in-out infinite}
 
@@ -225,27 +228,23 @@ textarea{padding:12px 14px;resize:none}
 </div>
 </section>
 
-<!-- RSVP -->
-<section class="sec" id="rsvp">
-<div class="glass card">
-<div class="pop eyebrow">Konfirmasi Kehadiran</div>
-<p class="pop" style="margin:0;font-size:15px;line-height:1.75;color:#E4DCCB">Mohon konfirmasi kehadiran Anda melalui WhatsApp agar kami dapat mempersiapkan segalanya dengan baik.</p>
-<a id="rsvpYes" class="pop btn btn-fill btn-wide" href="#" target="_blank" rel="noopener">Saya Akan Hadir</a>
-<a id="rsvpNo" class="pop btn btn-line btn-wide" href="#" target="_blank" rel="noopener">Maaf, Belum Bisa Hadir</a>
-</div>
-</section>
-
-<!-- WISHES -->
+<!-- RSVP & WISHES -->
 <section class="sec" id="wishes">
 <div class="glass card" style="gap:12px">
-<div class="pop eyebrow">Wishes</div>
-<div class="pop serif" style="font-size:28px;font-weight:500;line-height:1.2">Kirim doa dan ucapan untuk kami</div>
+<div class="pop eyebrow">RSVP &amp; Wishes</div>
+<div class="pop serif" style="font-size:28px;font-weight:500;line-height:1.2">Konfirmasi kehadiran &amp; kirim doa untuk kami</div>
 <div class="pop form">
 <label for="wName">Nama</label>
 <input id="wName" type="text" placeholder="Nama Anda" autocomplete="name" maxlength="60">
+<label for="wAtt">Konfirmasi Kehadiran</label>
+<select id="wAtt">
+<option value="">Pilih kehadiran</option>
+<option value="Hadir">Saya akan hadir</option>
+<option value="Tidak Hadir">Maaf, belum bisa hadir</option>
+</select>
 <label for="wMsg">Ucapan &amp; Doa</label>
 <textarea id="wMsg" rows="4" placeholder="Tulis ucapan Anda" maxlength="500"></textarea>
-<button id="wSend" type="button" class="btn btn-fill btn-wide" style="border:0">Kirim Ucapan</button>
+<button id="wSend" type="button" class="btn btn-fill btn-wide" style="border:0">Kirim</button>
 <div id="wStatus" role="status" aria-live="polite" style="min-height:18px;font-size:13px;color:#E4DCCB;text-align:center"></div>
 </div>
 <div id="wBox" class="pop" style="width:100%;display:flex;flex-direction:column;gap:10px">
@@ -270,7 +269,7 @@ textarea{padding:12px 14px;resize:none}
 <script>
 /* ===== PENGATURAN: ubah di sini ===== */
 var EVENT_DATE = "2026-12-10T13:00:00+08:00"; // waktu countdown
-var WISH_URL = "https://script.google.com/macros/s/AKfycbyHyLujByV78dJ9fZqDaIhIWI5WdkHccbDje4VM4N6HuuCKyLNzNNI17qluJz_ml2bQiA/exec";                            // tempel URL Web app Google Apps Script di antara tanda kutip (lihat panduan)
+var WISH_URL = "https://script.google.com/macros/s/AKfycbyHyLujByV78dJ9fZqDaIhIWI5WdkHccbDje4VM4N6HuuCKyLNzNNI17qluJz_ml2bQiA/exec";
 /* ==================================== */
 
 document.documentElement.classList.add('js');
@@ -323,12 +322,8 @@ function tick() {
 }
 tick(); setInterval(tick, 1000);
 
-// WhatsApp: RSVP + wishes
-function wa(text) { return 'https://wa.me/' + WA_NUMBER + '?text=' + encodeURIComponent(text); }
-document.getElementById('rsvpYes').href = wa('Saya akan hadir di pernikahan Prince & Aurel');
-document.getElementById('rsvpNo').href = wa('Mohon maaf, saya belum bisa hadir di pernikahan Prince & Aurel');
-// Wishes: kolom ucapan yang tampil di halaman, disimpan di Google Sheets (butuh WISH_URL).
-var wName = document.getElementById('wName'), wMsg = document.getElementById('wMsg'), wSend = document.getElementById('wSend');
+// RSVP + Wishes: tampil di halaman, disimpan di Google Sheets (butuh WISH_URL).
+var wName = document.getElementById('wName'), wMsg = document.getElementById('wMsg'), wSend = document.getElementById('wSend'), wAtt = document.getElementById('wAtt');
 var wStatus = document.getElementById('wStatus'), wList = document.getElementById('wList'), wCount = document.getElementById('wCount');
 var useSheet = /^https:\/\/script\.google\.com\//.test(WISH_URL);
 var wishes = [];
@@ -354,8 +349,10 @@ function renderWishes() {
     var n = document.createElement('b'); n.textContent = it.nama;
     var t = document.createElement('span'); t.textContent = fmtTime(it.waktu);
     head.appendChild(n); head.appendChild(t);
+    box.appendChild(head);
+    if (it.kehadiran) { var bd = document.createElement('div'); bd.className = 'bd'; bd.textContent = it.kehadiran; box.appendChild(bd); }
     var m = document.createElement('p'); m.textContent = it.ucapan;
-    box.appendChild(head); box.appendChild(m);
+    box.appendChild(m);
     wList.appendChild(box);
   });
   wCount.textContent = wishes.length + ' ucapan';
@@ -367,19 +364,19 @@ function loadWishes() {
     .catch(function () { if (!wishes.length) note('Ucapan belum dapat dimuat.'); });
 }
 wSend.addEventListener('click', function () {
-  var nama = wName.value.trim(), ucapan = wMsg.value.trim();
-  if (!nama || !ucapan) { wStatus.textContent = 'Mohon isi nama dan ucapan terlebih dahulu.'; return; }
+  var nama = wName.value.trim(), ucapan = wMsg.value.trim(), hadir = wAtt.value;
+  if (!nama || !hadir || !ucapan) { wStatus.textContent = 'Mohon isi nama, kehadiran, dan ucapan terlebih dahulu.'; return; }
   if (!useSheet) {
-    wStatus.textContent = 'Kolom ucapan belum terhubung. Isi WISH_URL di index.html (lihat panduan).';
+    wStatus.textContent = 'Kolom ucapan belum terhubung. Isi WISH_URL di index.html.';
     return;
   }
   wSend.disabled = true; wStatus.textContent = 'Mengirim...';
-  fetch(WISH_URL, { method: 'POST', mode: 'no-cors', headers: { 'Content-Type': 'text/plain;charset=utf-8' }, body: JSON.stringify({ nama: nama, ucapan: ucapan }) })
+  fetch(WISH_URL, { method: 'POST', mode: 'no-cors', headers: { 'Content-Type': 'text/plain;charset=utf-8' }, body: JSON.stringify({ nama: nama, ucapan: ucapan, kehadiran: hadir }) })
     .then(function () {
-      wishes.unshift({ waktu: new Date().toISOString(), nama: nama, ucapan: ucapan });
+      wishes.unshift({ waktu: new Date().toISOString(), nama: nama, ucapan: ucapan, kehadiran: hadir });
       renderWishes();
-      wMsg.value = '';
-      wStatus.textContent = 'Terima kasih, ucapan Anda sudah terkirim.';
+      wMsg.value = ''; wAtt.value = '';
+      wStatus.textContent = 'Terima kasih, konfirmasi dan ucapan Anda sudah terkirim.';
       wSend.disabled = false;
       setTimeout(loadWishes, 3500);
     })
